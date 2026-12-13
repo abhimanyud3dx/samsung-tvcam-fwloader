@@ -1,0 +1,48 @@
+name: Windows build
+
+on:
+  push:
+    paths:
+      - 'win_samsung_tvcam_fwload.cpp'
+      - 'tvcam_core.h'
+      - 'tests/**'
+      - '.github/workflows/windows-build.yml'
+  pull_request:
+    paths:
+      - 'win_samsung_tvcam_fwload.cpp'
+      - 'tvcam_core.h'
+      - 'tests/**'
+      - '.github/workflows/windows-build.yml'
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: MINGW64
+          install: >-
+            mingw-w64-x86_64-gcc
+            mingw-w64-x86_64-libusb
+      - name: Protocol unit tests
+        run: |
+          gcc -Wall -Wextra -Werror -std=c99 tests/test_tvcam_core.c -o test_tvcam_core.exe
+          ./test_tvcam_core.exe
+      - name: Build loader
+        run: bash build-msys2.sh
+      - name: Assemble release folder
+        run: |
+          mkdir -p release/firmware
+          cp firmwareloader.exe release/
+          cp /mingw64/bin/libusb-1.0.dll release/
+          cp raptor_firmware.img FalconFW.bin FalconPlus_FW.bin Heron_Ext_FW.bin release/firmware/
+          cp README-WINDOWS.md install.ps1 release/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: VG-STC-FWLoader-windows
+          path: release
